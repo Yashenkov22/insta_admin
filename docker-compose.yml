@@ -53,6 +53,9 @@ services:
     depends_on:
       - frontend
     restart: unless-stopped
+    # new.go-panel.online проксируется на порт 5173 самого сервера
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: >
       sh -c "envsubst '$$BACKEND_HOST' < /etc/nginx/nginx.conf.template
       > /etc/nginx/conf.d/default.conf
