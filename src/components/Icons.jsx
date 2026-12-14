@@ -149,3 +149,10 @@ export const IconDollar = () => (
     <path d="M11 4.6c0-1.3-1.3-2.1-3-2.1s-3 .8-3 2.1 1.3 1.9 3 2.4 3 1.1 3 2.4-1.3 2.1-3 2.1-3-.8-3-2.1" />
   </svg>
 )
+
+export const IconLink = () => (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6.5 9.5a2.5 2.5 0 0 1 0-3.5l2-2a2.5 2.5 0 0 1 3.5 3.5l-1 1" />
+    <path d="M9.5 6.5a2.5 2.5 0 0 1 0 3.5l-2 2A2.5 2.5 0 0 1 4 8.5l1-1" />
+  </svg>
+)

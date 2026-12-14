@@ -31,13 +31,14 @@ function choiceOptions(evaluation) {
   return []
 }
 
+// `value` is the picked answer. Type 'noal' has nothing to pick, so the field
+// is left out entirely rather than sent as an empty string — the column is
+// nullable, and a blank would be indistinguishable from a real answer.
 const defaultCondition = (evaluation) => {
+  const base = { operator: 'gte', min_probability: 0.5 }
+  if (evaluation?.type === 'noal') return base
   const options = choiceOptions(evaluation)
-  return {
-    value: options.length ? options[0].value : '',
-    operator: 'gte',
-    min_probability: 0.5,
-  }
+  return { ...base, value: options.length ? options[0].value : '' }
 }
 
 export function ScenarioStepPage() {

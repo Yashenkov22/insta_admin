@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { SearchBox, EmptyState, CoffeeBadge, CoffeeFilter } from '../components/ui'
+import { SearchBox, EmptyState, CoffeeBadge, LinkBadge, CoffeeFilter } from '../components/ui'
 import { IconThread, IconBack, IconArrowRight, IconSpinner } from '../components/Icons'
 import { fmt, fmtDate, API_BASE, normalizeThread } from '../utils'
 import { apiFetch } from '../utils/auth'
@@ -75,6 +75,7 @@ function ThreadCard({ thread, onNavigate, onDragStart, onTogglePin, onBlock }) {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <CoffeeBadge thread={thread} />
+          <LinkBadge thread={thread} />
           <span style={{ fontSize: 9, color: 'var(--text-dim)', fontFamily: "'IBM Plex Mono', monospace" }}>
             #{thread.id}
           </span>
@@ -250,12 +251,14 @@ export function ThreadsPage() {
   })
 
   // Listen for thread blocked via WebSocket
-  useWsEvent('thread coffee state changed', (data) => {
+  // One event for every scenario kind; `kind` in the payload says which
+  // `<kind>_state` to write.
+  useWsEvent('thread scenario state changed', (data) => {
     const payload = data.payload
-    if (!payload || payload.thread_id == null) return
+    if (!payload || payload.thread_id == null || !payload.kind) return
     setThreads(prev => prev.map(t =>
       String(t.id) === String(payload.thread_id)
-        ? { ...t, coffee_state: payload.coffee_state ?? null }
+        ? { ...t, [`${payload.kind}_state`]: payload.state ?? null }
         : t
     ))
   })

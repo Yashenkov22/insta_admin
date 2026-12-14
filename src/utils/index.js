@@ -70,3 +70,42 @@ export const normalizeThread = (t) => ({
   ...t,
   process_block: t?.proccess_block ?? t?.process_block ?? false,
 })
+
+// `detail` of a 4xx is a ready-to-show string for business errors, but an
+// array of pydantic objects when the body failed schema validation (the
+// backend's global handler turns 422 into 400). Never print it blindly.
+export const apiErrorText = (detail, status) => {
+  if (typeof detail === 'string' && detail) return detail
+  if (Array.isArray(detail)) {
+    const msgs = detail
+      .map(d => d?.msg)
+      .filter(Boolean)
+      .join('; ')
+    return msgs || `Запрос не прошёл проверку (${status ?? 400})`
+  }
+  return `Error ${status ?? ''}`.trim()
+}
+
+// Media paths: scenario-sent messages carry a relative path ("media/x.JPG"),
+// admin-sent ones a full URL. A relative src would resolve against the current
+// route (/accounts/account_7/threads/media/…), so anchor it at the root —
+// nginx serves /media/.
+export const mediaUrl = (url) => {
+  if (!url) return url
+  const s = String(url)
+  if (/^(https?:)?\/\//i.test(s) || s.startsWith('/')) return s
+  return `/${s.replace(/^\.?\//, '')}`
+}
+
+// `attachment` reaches the client in four shapes: null, a bare object (coffee
+// and link scenario events), an array of one (the create endpoint), and under
+// `attachments` in thread detail. Callers map over the result, so an object
+// would throw and take the whole page down.
+export const getAttachments = (msg) => {
+  const raw = msg?.attachments ?? msg?.attachment
+  if (!raw) return []
+  const list = Array.isArray(raw) ? raw : [raw]
+  return list
+    .filter(Boolean)
+    .map(att => ({ ...att, media_url: mediaUrl(att.media_url) }))
+}

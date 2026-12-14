@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { SearchBox, Pagination, EmptyState, ModBadge } from '../components/ui'
 import { TranslationModal } from '../components/modals/TranslationModal'
 import { IconMessage, IconArrowRight, IconSpinner } from '../components/Icons'
-import { fmt, fmtDate, API_BASE } from '../utils'
+import { fmt, fmtDate, API_BASE, getAttachments } from '../utils'
 import { apiFetch } from '../utils/auth'
 
 export function AllMessagesPage() {
@@ -105,7 +105,7 @@ export function AllMessagesPage() {
                   <td><span className="cell-id">#{msg.id}</span></td>
                   <td>
                     {(() => {
-                      const atts = msg.attachments || msg.attachment || []
+                      const atts = getAttachments(msg)
                       if (atts.length > 0) {
                         const types = atts.map(a => ['text','photo','video','audio'].includes(a.media_type) ? a.media_type : 'undefined type')
                         const label = types.length === 1 ? types[0] : `${types.length} files`

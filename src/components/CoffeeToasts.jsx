@@ -17,10 +17,10 @@ export function CoffeeToasts() {
 
   const dismiss = (id) => setToasts(prev => prev.filter(t => t.id !== id))
 
-  useWsEvent('thread coffee state changed', (data) => {
+  useWsEvent('thread scenario state changed', (data) => {
     const payload = data.payload
     const threadId = payload?.thread_id
-    const status = payload?.coffee_state?.status
+    const status = payload?.state?.status
     if (threadId == null || status !== 'moderating') return
     if (isThreadPageOpen(pathname, threadId)) return
 

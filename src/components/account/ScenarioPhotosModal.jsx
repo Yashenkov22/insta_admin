@@ -67,7 +67,7 @@ export function ScenarioPhotosModal({ accountId, onClose }) {
       <div className="modal" style={{ width: 640, maxHeight: '80vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-title">
-            Фото для сценария{' '}
+            Фото для кофе{' '}
             {!loading && <span className="entity-tag">{photos.length}</span>}
           </div>
           <button className="modal-close" onClick={onClose}>✕</button>

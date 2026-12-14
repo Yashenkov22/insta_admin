@@ -70,9 +70,10 @@ export function ScenarioDetailPage() {
     }
   }, [isNew, fetchScenario]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Pick up steps if the detail endpoint returns them alongside the scenario.
+  // Steps come from the detail's `steps` field — the only key the endpoint
+  // has ever used.
   useEffect(() => {
-    const fromApi = scenario?.steps ?? scenario?.scenario_steps
+    const fromApi = scenario?.steps
     if (Array.isArray(fromApi)) setSteps(fromApi)
   }, [scenario])
 

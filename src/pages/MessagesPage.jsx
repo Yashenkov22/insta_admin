@@ -6,7 +6,7 @@ import { ChatInfoBar } from '../components/messages/ChatInfoBar'
 import { ComposeBar } from '../components/messages/ComposeBar'
 import { AccountInfoModal, UserInfoModal, ContextModal, NotesModal, AttachmentsModal } from '../components/messages/ChatInfoModals'
 import { ThreadSettingsModal } from '../components/messages/ThreadSettingsModal'
-import { CoffeeStateModal } from '../components/messages/CoffeeStateModal'
+import { ScenariosModal } from '../components/messages/ScenariosModal'
 import { TranslationModal } from '../components/modals/TranslationModal'
 import { ConfirmModal } from '../components/modals/ConfirmModal'
 import { ErrorModal } from '../components/modals/ErrorModal'
@@ -89,14 +89,19 @@ export function MessagesPage() {
 
   useEffect(() => { fetchData() }, [fetchData])
 
-  // Reread only coffee_state after a scenario action — a full fetchData would
+  // Reread only the scenario state after an action — a full fetchData would
   // flip `loading` and unmount the modal that triggered it.
-  const refreshCoffeeState = useCallback(async () => {
+  const refreshScenarioState = useCallback(async () => {
     try {
       const res = await apiFetch(`${API_BASE}/threads/${threadId}`)
       if (res.ok) {
         const data = await res.json()
-        setThreadInfo(prev => prev ? { ...prev, coffee_state: data.coffee_state ?? null } : data)
+        // Copy every `<kind>_state` the detail returns, so a new scenario
+        // kind needs no change here.
+        const states = Object.fromEntries(
+          Object.keys(data).filter(k => k.endsWith('_state')).map(k => [k, data[k] ?? null])
+        )
+        setThreadInfo(prev => prev ? { ...prev, ...states } : data)
       }
     } catch (e) { console.error(e) }
   }, [threadId])
@@ -243,10 +248,20 @@ export function MessagesPage() {
     })
   })
 
-  useWsEvent('thread coffee state changed', (data) => {
+  // One event for every scenario kind: the payload carries `kind`, so the
+  // state lands in `<kind>_state` without a switch.
+  useWsEvent('thread scenario state changed', (data) => {
     const payload = data.payload
-    if (!payload || String(payload.thread_id) !== String(threadId)) return
-    setThreadInfo(prev => prev ? { ...prev, coffee_state: payload.coffee_state ?? null } : prev)
+    if (!payload || !payload.kind) return
+    if (String(payload.thread_id) !== String(threadId)) return
+    // Apply at once so the button and the open modal react immediately…
+    setThreadInfo(prev => prev
+      ? { ...prev, [`${payload.kind}_state`]: payload.state ?? null }
+      : prev)
+    // …then reread: the socket carries the stored state, without the computed
+    // target_message_count / current_message_count / messages_left that the
+    // detail endpoint adds and the metrics card shows.
+    if (payload.state) refreshScenarioState()
   })
 
   useWsEvent('Message send count updated', (data) => {
@@ -368,12 +383,12 @@ export function MessagesPage() {
       {activeModal === 'attachments' && (
         <AttachmentsModal threadId={threadId} onClose={() => setActiveModal(null)} />
       )}
-      {activeModal === 'coffee' && (
-        <CoffeeStateModal
-          coffeeState={threadInfo?.coffee_state}
+      {activeModal === 'scenarios' && (
+        <ScenariosModal
+          threadInfo={threadInfo}
           threadId={threadId}
           onClose={() => setActiveModal(null)}
-          onChanged={refreshCoffeeState}
+          onChanged={refreshScenarioState}
         />
       )}
       {activeModal === 'settings' && (

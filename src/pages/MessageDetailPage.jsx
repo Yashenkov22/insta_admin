@@ -5,7 +5,7 @@ import { TranslationModal } from '../components/modals/TranslationModal'
 import { ConfirmModal } from '../components/modals/ConfirmModal'
 import { ErrorModal } from '../components/modals/ErrorModal'
 import { IconMessage, IconBack, IconCheck, IconSpinner } from '../components/Icons'
-import { fmt, fmtDate, API_BASE } from '../utils'
+import { fmt, fmtDate, API_BASE, getAttachments } from '../utils'
 import { apiFetch } from '../utils/auth'
 import { useBackPath } from '../hooks/useBackPath'
 import { usePathParams } from '../hooks/usePathParams'
@@ -145,7 +145,7 @@ export function MessageDetailPage() {
           </div>
           <div className="msg-detail-body">
             {msg.content}
-            {(msg.attachments || msg.attachment || []).map((att, i) => (
+            {getAttachments(msg).map((att, i) => (
               att?.media_url && att.media_type === 'photo' ? (
                 <div key={i} style={{ marginTop:12 }}><img src={att.media_url} alt="photo" style={{ maxWidth:420,maxHeight:420,borderRadius:8,border:'1px solid var(--border)',display:'block' }} /></div>
               ) : att?.media_url ? (
@@ -184,11 +184,11 @@ export function MessageDetailPage() {
       {/* Edit modal */}
       {modalOpen && (
         <div className="modal-overlay" onClick={() => setModalOpen(false)}><div className="modal" style={{ width:560 }} onClick={e=>e.stopPropagation()}>
-          <div className="modal-header"><div className="modal-title">{(msg.attachments||msg.attachment||[]).some(a=>a.media_type==='photo')?'Отправить фото':'Редактировать сообщение'}</div><button className="modal-close" onClick={() => setModalOpen(false)}>✕</button></div>
+          <div className="modal-header"><div className="modal-title">{getAttachments(msg).some(a=>a.media_type==='photo')?'Отправить фото':'Редактировать сообщение'}</div><button className="modal-close" onClick={() => setModalOpen(false)}>✕</button></div>
           <div className="modal-body">
-            {(msg.attachments||msg.attachment||[]).some(a=>a.media_type==='photo') ? (
+            {getAttachments(msg).some(a=>a.media_type==='photo') ? (
               <div style={{ display:'flex',flexDirection:'column',alignItems:'center',gap:12 }}>
-                {(msg.attachments||msg.attachment||[]).filter(a=>a.media_type==='photo').map((att,i)=>(
+                {getAttachments(msg).filter(a=>a.media_type==='photo').map((att,i)=>(
                   <img key={i} src={att.media_url} alt="preview" style={{ maxWidth:'100%',maxHeight:360,borderRadius:8,border:'1px solid var(--border)' }} />
                 ))}
                 <div style={{ fontSize:12,color:'var(--text-muted)',fontFamily:"'IBM Plex Mono', monospace" }}>Подтвердите отправку</div>

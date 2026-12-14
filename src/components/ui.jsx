@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { IconSearch, IconBack, IconNext, IconCoffee } from './Icons'
+import { IconSearch, IconBack, IconNext, IconCoffee, IconLink } from './Icons'
 import { coffeeStyle, COFFEE_STATUS_LIST, COFFEE_STATUS_STYLES } from '../utils/coffee'
+import { linkStyle } from '../utils/link'
 
 // ─── MOD BADGE ────────────────────────────────────────────────────────────────
 export function ModBadge({ status }) {
@@ -111,6 +112,31 @@ export function CoffeeBadge({ thread }) {
         textTransform: 'uppercase', fontFamily: "'Syne', sans-serif",
       }}>
         {thread.coffee_state.status}
+      </span>
+    </span>
+  )
+}
+
+// ─── LINK STATE BADGE ───────────────────────────────────────────────────────
+export function LinkBadge({ thread }) {
+  const style = linkStyle(thread)
+  if (!style) return null
+  return (
+    <span
+      title={`link: ${thread.link_state.status}`}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 4,
+        padding: '1px 7px', borderRadius: 4,
+        background: style.bg, border: `1px solid ${style.border}`,
+        color: style.color, flexShrink: 0,
+      }}
+    >
+      <span style={{ width: 11, height: 11 }}><IconLink /></span>
+      <span style={{
+        fontSize: 8, fontWeight: 700, letterSpacing: '0.5px',
+        textTransform: 'uppercase', fontFamily: "'Syne', sans-serif",
+      }}>
+        {thread.link_state.status}
       </span>
     </span>
   )

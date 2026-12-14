@@ -14,6 +14,8 @@ import { ProfileLinkModal } from '../components/account/ProfileLinkModal'
 import { UtcTimezoneModal, utcLabel } from '../components/account/UtcTimezoneModal'
 import { ScenarioPhotosModal } from '../components/account/ScenarioPhotosModal'
 import { HomePhotosModal } from '../components/account/HomePhotosModal'
+import { PhotoLibraryModal } from '../components/account/PhotoLibraryModal'
+import { SocialLinksModal } from '../components/account/SocialLinksModal'
 
 export function AccountDetailPage() {
   const { account: accountId } = usePathParams()
@@ -28,7 +30,7 @@ export function AccountDetailPage() {
   const [togglingHidden, setTogglingHidden] = useState(false)
   const [togglingParse, setTogglingParse] = useState(false)
 
-  const [activeModal, setActiveModal] = useState(null) // 'photo' | 'modelInfo' | 'profile' | 'utc' | 'scenarioPhotos' | 'homePhotos'
+  const [activeModal, setActiveModal] = useState(null) // 'photo' | 'modelInfo' | 'profile' | 'utc' | 'scenarioPhotos' | 'homePhotos' | 'linkPhotos' | 'socialLinks'
 
   const fetchAccount = useCallback(async () => {
     setLoading(true)
@@ -236,7 +238,7 @@ export function AccountDetailPage() {
                   onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
                   onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
                 >
-                  Фото для сценария
+                  Фото для кофе
                 </button>
                 <button
                   onClick={() => setActiveModal('homePhotos')}
@@ -251,6 +253,34 @@ export function AccountDetailPage() {
                   onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
                 >
                   Домашние фото
+                </button>
+                <button
+                  onClick={() => setActiveModal('linkPhotos')}
+                  style={{
+                    padding:'4px 12px', fontSize:10, fontWeight:600,
+                    background:'rgba(124,106,255,0.08)', border:'1px solid rgba(124,106,255,0.25)',
+                    borderRadius:6, color:'var(--accent)',
+                    fontFamily:"'IBM Plex Mono', monospace", cursor:'pointer',
+                    transition:'background 0.15s',
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
+                  onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
+                >
+                  Фото для ссылок
+                </button>
+                <button
+                  onClick={() => setActiveModal('socialLinks')}
+                  style={{
+                    padding:'4px 12px', fontSize:10, fontWeight:600,
+                    background:'rgba(124,106,255,0.08)', border:'1px solid rgba(124,106,255,0.25)',
+                    borderRadius:6, color:'var(--accent)',
+                    fontFamily:"'IBM Plex Mono', monospace", cursor:'pointer',
+                    transition:'background 0.15s',
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
+                  onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
+                >
+                  Ссылки соцсетей
                 </button>
               </div>
             </div>
@@ -327,6 +357,18 @@ export function AccountDetailPage() {
       )}
       {activeModal === 'homePhotos' && (
         <HomePhotosModal accountId={accountId} onClose={() => setActiveModal(null)} />
+      )}
+      {activeModal === 'linkPhotos' && (
+        <PhotoLibraryModal
+          title="Фото для ссылок"
+          accountId={accountId}
+          marker="links"
+          purpose="links"
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+      {activeModal === 'socialLinks' && (
+        <SocialLinksModal accountId={accountId} onClose={() => setActiveModal(null)} onSaved={fetchAccount} />
       )}
     </div>
   )

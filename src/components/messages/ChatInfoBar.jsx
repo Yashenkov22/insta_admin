@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { API_BASE } from '../../utils'
 import { apiFetch } from '../../utils/auth'
-import { coffeeStyle } from '../../utils/coffee'
-import { IconCoffee } from '../Icons'
+import { activeScenario, scenarioStatusStyle } from '../../utils/scenarios'
+import { IconCoffee, IconLink } from '../Icons'
 
 function InfoButton({ label, onClick, disabled }) {
   return (
@@ -27,9 +27,11 @@ function InfoButton({ label, onClick, disabled }) {
   )
 }
 
-// Same look as the coffee label on the thread cards.
-function CoffeeButton({ coffeeState, onClick }) {
-  const style = coffeeStyle({ coffee_state: coffeeState })
+// One entry point for every scenario: the chat holds at most one, so a
+// button per kind would both crowd the bar and imply they are independent.
+function ScenariosButton({ threadInfo, onClick }) {
+  const active = activeScenario(threadInfo)
+  const style = active ? scenarioStatusStyle(active.state.status) : null
   const color = style?.color ?? 'var(--accent)'
   const bg = style?.bg ?? 'rgba(124,106,255,0.08)'
   const border = style?.border ?? 'rgba(124,106,255,0.25)'
@@ -37,7 +39,7 @@ function CoffeeButton({ coffeeState, onClick }) {
   return (
     <button
       onClick={onClick}
-      title="Сценарий кофе"
+      title="Сценарии чата"
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 6,
         padding: '8px 14px', whiteSpace: 'nowrap',
@@ -47,16 +49,16 @@ function CoffeeButton({ coffeeState, onClick }) {
         cursor: 'pointer', transition: 'background 0.15s',
       }}
     >
-      <span style={{ width: 12, height: 12 }}><IconCoffee /></span>
-      Сценарий кофе
-      {coffeeState?.status && (
+      <span style={{ width: 12, height: 12 }}>{active?.kind === 'link' ? <IconLink /> : <IconCoffee />}</span>
+      Сценарии
+      {active && (
         <span style={{
           fontSize: 8, fontWeight: 700, letterSpacing: '0.5px',
           textTransform: 'uppercase', fontFamily: "'Syne', sans-serif",
           padding: '1px 6px', borderRadius: 4,
           background: 'var(--bg)', border: `1px solid ${border}`,
         }}>
-          {coffeeState.status}
+          {active.state.status}
         </span>
       )}
     </button>
@@ -118,7 +120,7 @@ export function ChatInfoBar({ threadInfo, threadId, onOpenModal }) {
         <InfoButton label="Контекст" onClick={() => onOpenModal('context')} disabled={!threadInfo?.context} />
         <InfoButton label="Заметки" onClick={() => onOpenModal('notes')} disabled={false} />
         <InfoButton label="Вложения" onClick={() => onOpenModal('attachments')} disabled={false} />
-        <CoffeeButton coffeeState={threadInfo?.coffee_state} onClick={() => onOpenModal('coffee')} />
+        <ScenariosButton threadInfo={threadInfo} onClick={() => onOpenModal('scenarios')} />
         <button
           onClick={handleMarkRead}
           disabled={markingRead}

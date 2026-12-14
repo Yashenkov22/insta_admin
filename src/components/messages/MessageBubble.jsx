@@ -1,10 +1,6 @@
-import { fmtDate } from '../../utils'
+import { fmtDate, getAttachments } from '../../utils'
 import { ModBadge } from '../ui'
 import { IconArrowRight } from '../Icons'
-
-function getAttachments(msg) {
-  return msg.attachments || msg.attachment || []
-}
 
 function AttachmentBlock({ att }) {
   if (!att?.media_url) return null
