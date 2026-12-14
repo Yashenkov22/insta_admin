@@ -5,7 +5,7 @@ import { TranslationModal } from '../components/modals/TranslationModal'
 import { ConfirmModal } from '../components/modals/ConfirmModal'
 import { ErrorModal } from '../components/modals/ErrorModal'
 import { IconMessage, IconBack, IconCheck, IconSpinner } from '../components/Icons'
-import { fmt, fmtDate, API_BASE, getAttachments } from '../utils'
+import { fmt, fmtDate, API_BASE, getAttachments, isStuckModerated } from '../utils'
 import { apiFetch } from '../utils/auth'
 import { useBackPath } from '../hooks/useBackPath'
 import { usePathParams } from '../hooks/usePathParams'
@@ -89,6 +89,8 @@ export function MessageDetailPage() {
 
   const pillStyle = ROLE_PILL_STYLES[msg.role] ?? {}
   const isPending = msg.role === 'assistant' && (msg.modStatus === 'pending' || msg.modStatus == null)
+  // Stuck in moderated: nothing will move it without the operator.
+  const stuck = isStuckModerated(msg)
   const canDelete = msg.role === 'assistant' && (msg.modStatus === 'pending' || msg.modStatus == null || msg.modStatus === 'rejected' || msg.retry_send_count >= 3)
   const showRetry = msg.role === 'assistant' && msg.modStatus === 'moderated' && msg.retry_send_count != null
   const realThreadId = msg.thread_id
@@ -141,6 +143,14 @@ export function MessageDetailPage() {
             <span className="msg-detail-role-pill" style={pillStyle}>{msg.role}</span>
             <span style={{ fontSize:11,color:'var(--text-dim)' }}>#{msg.id}</span>
             <StatusBadge status={msg.modStatus ?? 'pending'} />
+            {stuck && (
+              <span style={{
+                fontSize: 9, padding: '2px 8px', borderRadius: 4,
+                background: 'rgba(255,196,69,0.12)', border: '1px solid rgba(255,196,69,0.35)',
+                color: '#ffc445', fontWeight: 700, fontFamily: "'Syne', sans-serif",
+                letterSpacing: '0.5px', textTransform: 'uppercase',
+              }}>не ушло</span>
+            )}
             <span style={{ marginLeft:'auto',fontSize:11,color:'var(--text-muted)' }}>{fmtDate(msg.ts)}</span>
           </div>
           <div className="msg-detail-body">
@@ -171,9 +181,19 @@ export function MessageDetailPage() {
               {msg.retry_send_count} попыток из 3
             </div>
           )}
-          {(isPending || canDelete || msg.content) && (
+          {(isPending || stuck || canDelete || msg.content) && (
             <div style={{ padding:'14px 20px 20px',display:'flex',gap:8,flexWrap:'wrap' }}>
-              {isPending && <button onClick={openEditModal} style={{ display:'inline-flex',alignItems:'center',gap:7,padding:'7px 16px',background:'rgba(124,106,255,0.1)',border:'1px solid rgba(124,106,255,0.3)',borderRadius:6,color:'var(--accent)',fontSize:11,fontWeight:600,fontFamily:"'IBM Plex Mono', monospace",cursor:'pointer' }}>Редактировать и отправить</button>}
+              {stuck && (
+                <div style={{
+                  width:'100%', marginBottom:4, padding:'10px 12px', borderRadius:8,
+                  background:'rgba(255,196,69,0.06)', border:'1px solid rgba(255,196,69,0.25)',
+                  fontSize:11, color:'#ffc445', fontFamily:"'IBM Plex Mono', monospace", lineHeight:1.6,
+                }}>
+                  Отправка началась, но сообщение так и не ушло — вероятно, Instagram
+                  отклонил загрузку вложения. Автоповтора нет, отправьте вручную.
+                </div>
+              )}
+              {(isPending || stuck) && <button onClick={openEditModal} style={{ display:'inline-flex',alignItems:'center',gap:7,padding:'7px 16px',background:'rgba(124,106,255,0.1)',border:'1px solid rgba(124,106,255,0.3)',borderRadius:6,color:'var(--accent)',fontSize:11,fontWeight:600,fontFamily:"'IBM Plex Mono', monospace",cursor:'pointer' }}>{stuck ? 'Отправить ещё раз' : 'Редактировать и отправить'}</button>}
               {msg.content && <button onClick={handleTranslate} style={{ display:'inline-flex',alignItems:'center',gap:7,padding:'7px 16px',background:'rgba(91,154,255,0.1)',border:'1px solid rgba(91,154,255,0.3)',borderRadius:6,color:'#5b9aff',fontSize:11,fontWeight:600,fontFamily:"'IBM Plex Mono', monospace",cursor:'pointer' }}>Перевод</button>}
               {canDelete && <button onClick={() => setDeleteConfirmOpen(true)} style={{ display:'inline-flex',alignItems:'center',gap:7,padding:'7px 16px',background:'rgba(255,106,142,0.1)',border:'1px solid rgba(255,106,142,0.3)',borderRadius:6,color:'var(--accent2)',fontSize:11,fontWeight:600,fontFamily:"'IBM Plex Mono', monospace",cursor:'pointer' }}>Удалить</button>}
             </div>

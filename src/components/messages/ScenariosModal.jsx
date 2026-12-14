@@ -302,13 +302,32 @@ export function ScenariosModal({ threadInfo, threadId, onClose, onChanged }) {
               background: 'var(--bg)', border: '1px solid var(--border)',
               display: 'flex', flexDirection: 'column', gap: 10,
             }}>
-              <div style={{
-                fontSize: 11, fontFamily: "'IBM Plex Mono', monospace",
-                color: (defaults?.photos_available ?? 0) > 0 ? 'var(--text)' : 'var(--accent2)',
-              }}>
-                Фото{(info?.photo_purposes ?? []).length > 0 ? ` (purpose=${info.photo_purposes.join(', ')})` : ''}:{' '}
-                <strong>{defaults?.photos_available ?? 0}</strong>
-              </div>
+              {(() => {
+                // photo_purposes блокируют активацию, optional_photo_purposes —
+                // нет: сценарий использует такое фото при наличии. Ноль фото у
+                // необязательного вида — штатное состояние, не ошибка.
+                const required = info?.photo_purposes ?? []
+                const optional = info?.optional_photo_purposes ?? []
+                const purposes = required.length > 0 ? required : optional
+                const count = defaults?.photos_available ?? 0
+                const missingRequired = required.length > 0 && count === 0
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{
+                      fontSize: 11, fontFamily: "'IBM Plex Mono', monospace",
+                      color: missingRequired ? 'var(--accent2)' : 'var(--text)',
+                    }}>
+                      Фото{purposes.length > 0 ? ` (purpose=${purposes.join(', ')})` : ''}:{' '}
+                      <strong>{count}</strong>
+                    </div>
+                    {optional.length > 0 && required.length === 0 && (
+                      <div style={{ fontSize: 10, color: 'var(--text-dim)', fontFamily: "'IBM Plex Mono', monospace", lineHeight: 1.5 }}>
+                        Фото необязательно: без него уйдёт текст со ссылками.
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
               {info?.uses_social_links && <SocialLinks links={defaults?.social_media_links} />}
             </div>
           </div>

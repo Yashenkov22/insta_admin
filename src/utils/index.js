@@ -109,3 +109,17 @@ export const getAttachments = (msg) => {
     .filter(Boolean)
     .map(att => ({ ...att, media_url: mediaUrl(att.media_url) }))
 }
+
+// A bot message that started sending sits in `moderated` until it goes out.
+// When Instagram rejects the attachment upload the send is cancelled and no
+// further event ever arrives — the message just stays there, and
+// `retry_send_count` does not grow, because the task is not repeated.
+// There is no flag for it, so treat a long-moderated message as stuck: a real
+// send resolves in seconds.
+export const STUCK_MODERATED_AFTER_MS = 10 * 60 * 1000
+
+export const isStuckModerated = (msg) => {
+  if (msg?.role !== 'assistant' || msg?.modStatus !== 'moderated') return false
+  const ts = parseTs(msg.ts)
+  return ts > 0 && Date.now() - ts > STUCK_MODERATED_AFTER_MS
+}

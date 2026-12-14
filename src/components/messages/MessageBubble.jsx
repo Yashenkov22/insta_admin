@@ -1,4 +1,4 @@
-import { fmtDate, getAttachments } from '../../utils'
+import { fmtDate, getAttachments, isStuckModerated } from '../../utils'
 import { ModBadge } from '../ui'
 import { IconArrowRight } from '../Icons'
 
@@ -33,6 +33,8 @@ export function MessageBubble({ msg, index, onDetail, onDelete, onTranslate, onM
   const isBot = msg.role === 'assistant'
   const canDelete = isBot && (msg.modStatus === 'pending' || msg.modStatus == null || msg.modStatus === 'rejected' || msg.retry_send_count >= 3)
   const isPending = isBot && (msg.modStatus === 'pending' || msg.modStatus == null)
+  // Stuck in moderated: nothing will move it without the operator.
+  const stuck = isStuckModerated(msg)
   const attachments = getAttachments(msg)
   const canTranslate = !!msg.content && msg.role !== 'system'
   const showRetry = isBot && msg.modStatus === 'moderated' && msg.retry_send_count != null
@@ -44,6 +46,17 @@ export function MessageBubble({ msg, index, onDetail, onDelete, onTranslate, onM
         <span className="msg-role-label">{msg.role}</span>
         <span className="msg-id-small">#{msg.id}</span>
         {isBot && <ModBadge status={msg.modStatus ?? 'pending'} />}
+        {stuck && (
+          <span
+            title="Отправка началась, но сообщение так и не ушло — вероятно, Instagram отклонил загрузку вложения. Повторите вручную."
+            style={{
+              fontSize: 8, padding: '1px 6px', borderRadius: 4,
+              background: 'rgba(255,196,69,0.12)', border: '1px solid rgba(255,196,69,0.35)',
+              color: '#ffc445', fontWeight: 700, fontFamily: "'Syne', sans-serif",
+              letterSpacing: '0.5px', textTransform: 'uppercase',
+            }}
+          >не ушло</span>
+        )}
       </div>
 
       {/* Bubble */}
@@ -76,10 +89,10 @@ export function MessageBubble({ msg, index, onDetail, onDelete, onTranslate, onM
         <button className="mod-action-btn btn-confirm" onClick={() => onDetail(msg.id)}>
           <IconArrowRight /> Detail
         </button>
-        {isPending && onMoveToInput && msg.content && (
+        {(isPending || stuck) && onMoveToInput && msg.content && (
           <button className="mod-action-btn" onClick={() => onMoveToInput(msg)}
             style={{ color: '#ffc445', border: '1px solid rgba(255,196,69,0.3)', background: 'rgba(255,196,69,0.06)' }}>
-            Move to input
+            {stuck ? 'Отправить ещё раз' : 'Move to input'}
           </button>
         )}
         {canTranslate && onTranslate && (
