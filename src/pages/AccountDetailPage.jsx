@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { EmptyState } from '../components/ui'
+import { EmptyState, PlatformBadge } from '../components/ui'
 import { IconUser, IconBack, IconSpinner } from '../components/Icons'
 import { fmt, fmtDate, API_BASE } from '../utils'
 import { apiFetch } from '../utils/auth'
@@ -9,16 +9,13 @@ import { usePathParams } from '../hooks/usePathParams'
 import { ViewNameEditor } from '../components/account/ViewNameEditor'
 import { BrowserControls } from '../components/account/BrowserControls'
 import { PhotoModal } from '../components/account/PhotoModal'
-import { ModelInfoModal } from '../components/account/ModelInfoModal'
 import { ProfileLinkModal } from '../components/account/ProfileLinkModal'
-import { UtcTimezoneModal, utcLabel } from '../components/account/UtcTimezoneModal'
-import { ScenarioPhotosModal } from '../components/account/ScenarioPhotosModal'
-import { HomePhotosModal } from '../components/account/HomePhotosModal'
-import { PhotoLibraryModal } from '../components/account/PhotoLibraryModal'
-import { SocialLinksModal } from '../components/account/SocialLinksModal'
+import { useBrandProfiles, sharedProfileAccounts } from '../utils/brandProfiles'
+import { useApp } from '../context/AppContext'
 
 export function AccountDetailPage() {
   const { account: accountId } = usePathParams()
+  const { isSuperadmin } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const backPath = useBackPath()
@@ -30,7 +27,7 @@ export function AccountDetailPage() {
   const [togglingHidden, setTogglingHidden] = useState(false)
   const [togglingParse, setTogglingParse] = useState(false)
 
-  const [activeModal, setActiveModal] = useState(null) // 'photo' | 'modelInfo' | 'profile' | 'utc' | 'scenarioPhotos' | 'homePhotos' | 'linkPhotos' | 'socialLinks'
+  const [activeModal, setActiveModal] = useState(null) // 'photo' | 'profile' — остальное переехало на карточку бренда
 
   const fetchAccount = useCallback(async () => {
     setLoading(true)
@@ -42,6 +39,12 @@ export function AccountDetailPage() {
   }, [accountId])
 
   useEffect(() => { fetchAccount() }, [fetchAccount])
+
+  // Кто ещё сидит на профиле Vision этого ящика: ручка доступна только
+  // суперадмину, остальным секция общих профилей просто не показывается.
+  const { data: brandProfiles, reload: reloadBrandProfiles } =
+    useBrandProfiles(accountId, isSuperadmin)
+  const sharedWith = sharedProfileAccounts(brandProfiles)
 
   const handleToggleActive = async () => {
     if (toggling || !account) return
@@ -175,16 +178,7 @@ export function AccountDetailPage() {
                 fontSize:13,boxShadow:'0 2px 8px rgba(0,0,0,0.2)',
               }}>📷</div>
             </div>
-            <button onClick={() => setActiveModal('modelInfo')} style={{
-              width:'100%',padding:'7px 12px',
-              background:'rgba(124,106,255,0.1)',border:'1px solid rgba(124,106,255,0.3)',
-              borderRadius:8,color:'var(--accent)',fontSize:10,fontWeight:600,
-              fontFamily:"'IBM Plex Mono', monospace",cursor:'pointer',
-              transition:'background 0.15s',textAlign:'center',
-            }}
-              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.18)'}
-              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.1)'}
-            >Информация о модели</button>
+
             <button onClick={() => setActiveModal('profile')} style={{
               width:'100%',padding:'7px 12px',
               background: hasProfile ? 'rgba(106,255,212,0.08)' : 'rgba(255,196,69,0.08)',
@@ -199,89 +193,47 @@ export function AccountDetailPage() {
             >
               {hasProfile ? 'Информация профиля' : 'Привязать профиль'}
             </button>
-            <BrowserControls accountId={accountId} hasProfile={hasProfile} />
+            <BrowserControls accountId={accountId} hasProfile={hasProfile} sharedWith={sharedWith} />
           </div>
 
           {/* Right: info */}
           <div style={{ flex:1,minWidth:280 }}>
             <div style={{ marginBottom:24 }}>
-              <div style={{ fontSize:22,fontWeight:700,color:'var(--text)',fontFamily:"'Syne', sans-serif",lineHeight:1.3 }}>
-                {account.view_name || account.fullname || account.username}
+              <div style={{ display:'flex',alignItems:'center',gap:10,flexWrap:'wrap' }}>
+                <div style={{ fontSize:22,fontWeight:700,color:'var(--text)',fontFamily:"'Syne', sans-serif",lineHeight:1.3 }}>
+                  {account.view_name || account.fullname || account.username}
+                </div>
+                <PlatformBadge platform={account.platform} full />
               </div>
               <div style={{ fontSize:13,color:'var(--text-muted)',fontFamily:"'IBM Plex Mono', monospace",marginTop:4 }}>@{account.username}</div>
+              {account.brand_id != null && (
+                <div style={{ fontSize:11,color:'var(--text-muted)',fontFamily:"'IBM Plex Mono', monospace",marginTop:4 }}>
+                  Бренд: <span style={{ color:'var(--text)' }}>{fmt(account.brand_name)}</span>{' '}
+                  <span style={{ color:'var(--text-dim)' }}>#{account.brand_id}</span>
+                  {account.brand_is_active === false && (
+                    <span className="badge badge-red" style={{ marginLeft:8 }}>выключен</span>
+                  )}
+                </div>
+              )}
               <div style={{ marginTop:10, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
                 <ViewNameEditor account={account} accountId={accountId} onSaved={fetchAccount} />
-                <button
-                  onClick={() => setActiveModal('utc')}
-                  title={`Часовой пояс: ${utcLabel(account.utc)}`}
-                  style={{
-                    padding:'4px 12px', fontSize:10, fontWeight:600,
-                    background:'rgba(124,106,255,0.08)', border:'1px solid rgba(124,106,255,0.25)',
-                    borderRadius:6, color:'var(--accent)',
-                    fontFamily:"'IBM Plex Mono', monospace", cursor:'pointer',
-                    transition:'background 0.15s',
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
-                >
-                  Часовой пояс
-                </button>
-                <button
-                  onClick={() => setActiveModal('scenarioPhotos')}
-                  style={{
-                    padding:'4px 12px', fontSize:10, fontWeight:600,
-                    background:'rgba(124,106,255,0.08)', border:'1px solid rgba(124,106,255,0.25)',
-                    borderRadius:6, color:'var(--accent)',
-                    fontFamily:"'IBM Plex Mono', monospace", cursor:'pointer',
-                    transition:'background 0.15s',
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
-                >
-                  Фото для кофе
-                </button>
-                <button
-                  onClick={() => setActiveModal('homePhotos')}
-                  style={{
-                    padding:'4px 12px', fontSize:10, fontWeight:600,
-                    background:'rgba(124,106,255,0.08)', border:'1px solid rgba(124,106,255,0.25)',
-                    borderRadius:6, color:'var(--accent)',
-                    fontFamily:"'IBM Plex Mono', monospace", cursor:'pointer',
-                    transition:'background 0.15s',
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
-                >
-                  Домашние фото
-                </button>
-                <button
-                  onClick={() => setActiveModal('linkPhotos')}
-                  style={{
-                    padding:'4px 12px', fontSize:10, fontWeight:600,
-                    background:'rgba(124,106,255,0.08)', border:'1px solid rgba(124,106,255,0.25)',
-                    borderRadius:6, color:'var(--accent)',
-                    fontFamily:"'IBM Plex Mono', monospace", cursor:'pointer',
-                    transition:'background 0.15s',
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
-                >
-                  Фото для ссылок
-                </button>
-                <button
-                  onClick={() => setActiveModal('socialLinks')}
-                  style={{
-                    padding:'4px 12px', fontSize:10, fontWeight:600,
-                    background:'rgba(124,106,255,0.08)', border:'1px solid rgba(124,106,255,0.25)',
-                    borderRadius:6, color:'var(--accent)',
-                    fontFamily:"'IBM Plex Mono', monospace", cursor:'pointer',
-                    transition:'background 0.15s',
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
-                >
-                  Ссылки соцсетей
-                </button>
+                {account.brand_id != null && (
+                  <button
+                    onClick={() => navigate(`/brands/brand_${account.brand_id}`)}
+                    title="Персона, таймзона, ссылки и фото — на карточке бренда"
+                    style={{
+                      padding:'4px 12px', fontSize:10, fontWeight:600,
+                      background:'rgba(124,106,255,0.08)', border:'1px solid rgba(124,106,255,0.25)',
+                      borderRadius:6, color:'var(--accent)',
+                      fontFamily:"'IBM Plex Mono', monospace", cursor:'pointer',
+                      transition:'background 0.15s',
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.15)'}
+                    onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(124,106,255,0.08)'}
+                  >
+                    Карточка бренда →
+                  </button>
+                )}
               </div>
             </div>
             <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'0',background:'var(--surface)',border:'1px solid var(--border)',borderRadius:10,overflow:'hidden' }}>
@@ -320,6 +272,15 @@ export function AccountDetailPage() {
                   </div>
                   <span style={{ fontSize:12,color: account.is_active ? 'var(--accent3)' : 'var(--text-muted)',fontFamily:"'IBM Plex Mono', monospace",fontWeight:600 }}>{account.is_active ? 'active' : 'inactive'}</span>
                 </div>
+                {/* Тумблер правит только сам ящик; работает он, лишь когда
+                    включён и бренд. Без этой строки оператор видит зелёный
+                    тумблер у молчащего ящика и не понимает, что чинить. */}
+                {account.is_active && account.brand_is_active === false && (
+                  <div style={{ marginTop:8,fontSize:10,color:'#ffc445',fontFamily:"'IBM Plex Mono', monospace",lineHeight:1.5 }}>
+                    Ящик включён, но бренд выключен — переписка не идёт.
+                    Включать нужно бренд.
+                  </div>
+                )}
               </div>
               <div style={{ padding:'14px 20px',gridColumn:'1 / -1' }}>
                 <div style={{ fontSize:9,letterSpacing:'1.2px',textTransform:'uppercase',color:'var(--text-dim)',fontFamily:"'Syne', sans-serif",fontWeight:700,marginBottom:6 }}>Parse Whole Thread List</div>
@@ -343,33 +304,20 @@ export function AccountDetailPage() {
       {activeModal === 'photo' && (
         <PhotoModal account={account} accountId={accountId} onClose={() => setActiveModal(null)} onSaved={fetchAccount} />
       )}
-      {activeModal === 'modelInfo' && (
-        <ModelInfoModal account={account} accountId={accountId} onClose={() => setActiveModal(null)} onSaved={fetchAccount} />
-      )}
+      
       {activeModal === 'profile' && (
-        <ProfileLinkModal account={account} accountId={accountId} onClose={() => setActiveModal(null)} onSaved={fetchAccount} />
-      )}
-      {activeModal === 'utc' && (
-        <UtcTimezoneModal account={account} accountId={accountId} onClose={() => setActiveModal(null)} onSaved={fetchAccount} />
-      )}
-      {activeModal === 'scenarioPhotos' && (
-        <ScenarioPhotosModal accountId={accountId} onClose={() => setActiveModal(null)} />
-      )}
-      {activeModal === 'homePhotos' && (
-        <HomePhotosModal accountId={accountId} onClose={() => setActiveModal(null)} />
-      )}
-      {activeModal === 'linkPhotos' && (
-        <PhotoLibraryModal
-          title="Фото для ссылок"
+        <ProfileLinkModal
+          account={account}
           accountId={accountId}
-          marker="links"
-          purpose="links"
           onClose={() => setActiveModal(null)}
+          onSaved={() => { fetchAccount(); reloadBrandProfiles() }}
         />
       )}
-      {activeModal === 'socialLinks' && (
-        <SocialLinksModal accountId={accountId} onClose={() => setActiveModal(null)} onSaved={fetchAccount} />
-      )}
+      
+      
+      
+      
+      
     </div>
   )
 }

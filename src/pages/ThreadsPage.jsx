@@ -8,6 +8,7 @@ import { useBackPath } from '../hooks/useBackPath'
 import { usePathParams } from '../hooks/usePathParams'
 import { useWsEvent } from '../hooks/useWebSocket'
 import { matchesCoffeeFilter } from '../utils/coffee'
+import { platformCardStyle, platformGradient } from '../utils/platform'
 
 const COLUMNS = [
   { key: 'green',  label: 'Green',  color: '#6affd4', bg: 'rgba(106,255,212,0.06)', border: 'rgba(106,255,212,0.2)', dot: 'var(--accent3)' },
@@ -25,6 +26,8 @@ const COLUMN_BY_KEY = Object.fromEntries(COLUMNS.map(c => [c.key, c]))
 function ThreadCard({ thread, onNavigate, onDragStart, onTogglePin, onBlock }) {
   const cardBg = thread.process_block ? 'rgba(91,154,255,0.08)' : 'var(--surface)'
   const cardBorder = thread.process_block ? 'rgba(91,154,255,0.25)' : 'var(--border)'
+  // Площадка — рамка карточки, color_level — колонка доски: за рамку не спорят.
+  const gradient = platformGradient(thread.platform_type)
 
   return (
     <div
@@ -36,8 +39,7 @@ function ThreadCard({ thread, onNavigate, onDragStart, onTogglePin, onBlock }) {
       }}
       onClick={() => onNavigate(thread.id)}
       style={{
-        background: cardBg,
-        border: `1px solid ${cardBorder}`,
+        ...platformCardStyle(thread.platform_type, cardBg, cardBorder),
         borderRadius: 8,
         padding: '12px 14px',
         cursor: 'grab',
@@ -50,11 +52,13 @@ function ThreadCard({ thread, onNavigate, onDragStart, onTogglePin, onBlock }) {
         flexShrink: 0,
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = 'var(--accent)'
+        // У карточки с окантовкой рамка прозрачная: подсветив её, потеряли бы
+        // градиент — для них hover только тенью.
+        if (!gradient) e.currentTarget.style.borderColor = 'var(--accent)'
         e.currentTarget.style.boxShadow = '0 2px 12px rgba(124,106,255,0.15)'
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.borderColor = cardBorder
+        if (!gradient) e.currentTarget.style.borderColor = cardBorder
         e.currentTarget.style.boxShadow = 'none'
       }}
     >

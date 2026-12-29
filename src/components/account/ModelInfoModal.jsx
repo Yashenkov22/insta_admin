@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { API_BASE } from '../../utils'
 import { apiFetch } from '../../utils/auth'
 
-export function ModelInfoModal({ account, accountId, onClose, onSaved }) {
+export function ModelInfoModal({ brand, brandId, onClose, onSaved }) {
   const [newLore, setNewLore] = useState('')
   const [loreSaving, setLoreSaving] = useState(false)
   const [loreError, setLoreError] = useState(false)
@@ -12,10 +12,10 @@ export function ModelInfoModal({ account, accountId, onClose, onSaved }) {
     if (!newLore.trim()) return
     setLoreSaving(true); setLoreError(false); setLoreOk(false)
     try {
-      const res = await apiFetch(`${API_BASE}/account/set_information`, {
+      const res = await apiFetch(`${API_BASE}/brand/set_information`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ account_id: parseInt(accountId), information: newLore.trim() }),
+        body: JSON.stringify({ brand_id: parseInt(brandId), information: newLore.trim() }),
       })
       if (res.ok) { setLoreOk(true); setNewLore(''); onSaved(); setTimeout(() => setLoreOk(false), 2000) }
       else setLoreError(true)
@@ -31,7 +31,7 @@ export function ModelInfoModal({ account, accountId, onClose, onSaved }) {
           <button className="modal-close" onClick={onClose}>✕</button>
         </div>
         <div className="modal-body" style={{ flex: 1, overflowY: 'auto' }}>
-          {account.information ? (
+          {brand.information ? (
             <div style={{ marginBottom: 20 }}>
               <div style={{ fontSize: 9, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--text-dim)', fontFamily: "'Syne', sans-serif", fontWeight: 700, marginBottom: 8 }}>Текущий ЛОР</div>
               <div style={{
@@ -40,7 +40,7 @@ export function ModelInfoModal({ account, accountId, onClose, onSaved }) {
                 padding: '12px 16px', borderRadius: 8,
                 background: 'var(--bg)', border: '1px solid var(--border)',
                 maxHeight: 240, overflowY: 'auto',
-              }}>{account.information}</div>
+              }}>{brand.information}</div>
             </div>
           ) : (
             <div style={{

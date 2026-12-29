@@ -13,7 +13,7 @@ const labelStyle = {
   fontWeight: 700, marginBottom: 8,
 }
 
-function CreateModal({ accountId, purpose, onClose, onCreated }) {
+function CreateModal({ brandId, purpose, onClose, onCreated }) {
   const [uploaded, setUploaded] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState(false)
@@ -39,11 +39,15 @@ function CreateModal({ accountId, purpose, onClose, onCreated }) {
     if (!uploaded?.media_url) return
     setSaving(true); setSaveError('')
     try {
-      const res = await apiFetch(`${API_BASE}/account/create_coffee_scenario_photo`, {
+      // home_photo живёт в своей ручке, остальные purpose — в общей
+      const path = purpose === 'home_photo'
+        ? 'create_coffee_home_photo'
+        : 'create_coffee_scenario_photo'
+      const res = await apiFetch(`${API_BASE}/brand/${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          account_id: parseInt(accountId),
+          brand_id: parseInt(brandId),
           media_url: uploaded.media_url,
           purpose,
           name: name.trim() || null,
@@ -155,7 +159,7 @@ function CreateModal({ accountId, purpose, onClose, onCreated }) {
   )
 }
 
-export function PhotoLibraryModal({ title, accountId, marker, purpose, onClose }) {
+export function PhotoLibraryModal({ title, brandId, marker, purpose, onClose }) {
   const [photos, setPhotos] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -167,7 +171,7 @@ export function PhotoLibraryModal({ title, accountId, marker, purpose, onClose }
   const fetchPhotos = useCallback(async () => {
     setLoading(true); setLoadError('')
     try {
-      const res = await apiFetch(`${API_BASE}/account/get_coffee_scenario_photo_list?account_id=${parseInt(accountId)}&marker=${marker}`)
+      const res = await apiFetch(`${API_BASE}/brand/get_coffee_scenario_photo_list?brand_id=${parseInt(brandId)}&marker=${marker}`)
       if (res.ok) {
         const data = await res.json()
         setPhotos(Array.isArray(data) ? data : [])
@@ -177,14 +181,14 @@ export function PhotoLibraryModal({ title, accountId, marker, purpose, onClose }
       }
     } catch (e) { setLoadError('Network error: ' + e.message) }
     finally { setLoading(false) }
-  }, [accountId, marker])
+  }, [brandId, marker])
 
   useEffect(() => { fetchPhotos() }, [fetchPhotos])
 
   const handleDelete = async (photoId) => {
     setDeletingId(photoId); setDeleteError(false)
     try {
-      const res = await apiFetch(`${API_BASE}/account/delete_coffee_scenario_photo?photo_id=${parseInt(photoId)}`, {
+      const res = await apiFetch(`${API_BASE}/brand/delete_coffee_scenario_photo?photo_id=${parseInt(photoId)}`, {
         method: 'DELETE',
       })
       if (res.ok) {
@@ -321,7 +325,7 @@ export function PhotoLibraryModal({ title, accountId, marker, purpose, onClose }
 
       {showCreate && (
         <CreateModal
-          accountId={accountId}
+          brandId={brandId}
           purpose={purpose}
           onClose={() => setShowCreate(false)}
           onCreated={(created) => {

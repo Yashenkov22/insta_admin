@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { EmptyState, CoffeeBadge, LinkBadge, CoffeeFilter } from '../components/ui'
 import { IconThread, IconArrowRight, IconSpinner } from '../components/Icons'
-import { fmt, fmtDate, API_BASE, normalizeThread } from '../utils'
+import { fmt, fmtDate, API_BASE, normalizeThread, apiErrorText } from '../utils'
 import { apiFetch } from '../utils/auth'
 import { useWsEvent } from '../hooks/useWebSocket'
 import { matchesCoffeeFilter } from '../utils/coffee'
+import { platformCardStyle, platformGradient } from '../utils/platform'
 
 const COLUMNS = [
   { key: 'green',  label: 'Green',  color: '#6affd4', bg: 'rgba(106,255,212,0.06)', border: 'rgba(106,255,212,0.2)', dot: 'var(--accent3)' },
@@ -23,6 +24,8 @@ const COLUMN_BY_KEY = Object.fromEntries(COLUMNS.map(c => [c.key, c]))
 function ThreadCard({ thread, onNavigate, onDragStart, onTogglePin, onBlock }) {
   const cardBg = thread.process_block ? 'rgba(91,154,255,0.08)' : 'var(--surface)'
   const cardBorder = thread.process_block ? 'rgba(91,154,255,0.25)' : 'var(--border)'
+  // Площадка — рамка карточки, color_level — колонка доски: за рамку не спорят.
+  const gradient = platformGradient(thread.platform_type)
 
   return (
     <div
@@ -30,8 +33,7 @@ function ThreadCard({ thread, onNavigate, onDragStart, onTogglePin, onBlock }) {
       onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(thread.id)); e.dataTransfer.effectAllowed = 'move'; onDragStart(thread.id) }}
       onClick={() => onNavigate(thread.id)}
       style={{
-        background: cardBg,
-        border: `1px solid ${cardBorder}`,
+        ...platformCardStyle(thread.platform_type, cardBg, cardBorder),
         borderRadius: 8, padding: '10px 12px', cursor: 'grab',
         transition: 'border-color 0.15s, box-shadow 0.15s, background 0.3s', userSelect: 'none',
         minWidth: 0, overflow: 'hidden',
@@ -39,8 +41,18 @@ function ThreadCard({ thread, onNavigate, onDragStart, onTogglePin, onBlock }) {
         // cards get squashed instead of the column scrolling.
         flexShrink: 0,
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.boxShadow = '0 2px 12px rgba(124,106,255,0.15)'; e.currentTarget.dataset.hover = '1' }}
-      onMouseLeave={(e) => { e.currentTarget.style.borderColor = cardBorder; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.dataset.hover = '' }}
+      onMouseEnter={(e) => {
+        // У карточки с окантовкой рамка прозрачная: подсветив её, потеряли бы
+        // градиент — для них hover только тенью.
+        if (!gradient) e.currentTarget.style.borderColor = 'var(--accent)'
+        e.currentTarget.style.boxShadow = '0 2px 12px rgba(124,106,255,0.15)'
+        e.currentTarget.dataset.hover = '1'
+      }}
+      onMouseLeave={(e) => {
+        if (!gradient) e.currentTarget.style.borderColor = cardBorder
+        e.currentTarget.style.boxShadow = 'none'
+        e.currentTarget.dataset.hover = ''
+      }}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
@@ -120,8 +132,14 @@ function KanbanColumn({ col, threads, onNavigate, onDragStart, onDrop, isDragOve
 
 export function AllThreadsPage() {
   const navigate = useNavigate()
+  // ?brand_id=N — чаты всех ящиков бренда, инстаграм и фейсбук в одной выдаче.
+  // Без параметра ручка отдаёт всё доступное, как и раньше.
+  const [searchParams] = useSearchParams()
+  const brandId = searchParams.get('brand_id')
+
   const [threads, setThreads] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [dragOverCol, setDragOverCol] = useState(null)
 
   const [filterCoffee, setFilterCoffee] = useState(() => sessionStorage.getItem('threads_filterCoffee') || 'all')
@@ -129,16 +147,27 @@ export function AllThreadsPage() {
   const [filterGuest, setFilterGuest] = useState(() => sessionStorage.getItem('threads_filterGuest') || '')
 
   const fetchThreads = useCallback(async () => {
-    setLoading(true)
+    setLoading(true); setLoadError('')
     try {
-      const res = await apiFetch(`${API_BASE}/threads/list`)
+      const url = brandId
+        ? `${API_BASE}/threads/list?brand_id=${parseInt(brandId)}`
+        : `${API_BASE}/threads/list`
+      const res = await apiFetch(url)
       if (res.ok) {
         const data = await res.json()
         setThreads(Array.isArray(data) ? data.map(normalizeThread) : [])
+      } else {
+        // 403 — бренд не выдан этому админу.
+        const err = await res.json().catch(() => ({}))
+        setThreads([])
+        setLoadError(apiErrorText(err.detail, res.status))
       }
-    } catch (e) { console.error(e) }
+    } catch (e) {
+      console.error(e)
+      setLoadError('Network error: ' + e.message)
+    }
     finally { setLoading(false) }
-  }, [])
+  }, [brandId])
 
   useEffect(() => { fetchThreads() }, [fetchThreads])
 
@@ -153,6 +182,9 @@ export function AllThreadsPage() {
     setThreads(prev => {
       const existing = prev.find(th => th.id === t.id)
       if (existing) return prev.map(th => th.id === t.id ? { ...th, ...t } : th)
+      // В событии нет бренда, поэтому в выдаче, отфильтрованной по бренду,
+      // новый чат не добавляем: иначе в список бренда попали бы чужие.
+      if (brandId) return prev
       return [...prev, t]
     })
   })
@@ -263,10 +295,33 @@ export function AllThreadsPage() {
         <div className="page-title-row">
           <div>
             <div className="page-title">Threads <span className="entity-tag">table</span></div>
-            <div className="page-subtitle">All threads · {filtered.length} of {threads.length}</div>
+            <div className="page-subtitle">
+              {brandId ? `Бренд #${brandId}` : 'All threads'} · {filtered.length} of {threads.length}
+            </div>
+            {/* С brand_id бэкенд намеренно не отсекает скрытые ящики: иначе у
+                бренда с несколькими скрытыми ящиками выдача была бы пустой.
+                В общем списке этих чатов нет — об этом и предупреждаем. */}
+            {brandId && (
+              <div style={{
+                fontSize: 10, color: 'var(--text-muted)',
+                fontFamily: "'IBM Plex Mono', monospace", marginTop: 2,
+              }}>
+                включая чаты скрытых ящиков — в общем списке их нет
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {loadError && (
+        <div style={{
+          margin: '10px 16px 0', padding: '10px 14px', borderRadius: 6,
+          background: 'rgba(255,106,142,0.08)', border: '1px solid rgba(255,106,142,0.25)',
+          color: 'var(--accent2)', fontSize: 11, fontFamily: "'IBM Plex Mono', monospace",
+        }}>
+          ✕ {loadError}
+        </div>
+      )}
 
       {/* Filters */}
       <div style={{

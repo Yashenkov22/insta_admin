@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { API_BASE } from '../../utils'
 import { apiFetch } from '../../utils/auth'
+import { accountLabel } from '../../utils/brandProfiles'
+import { PlatformBadge } from '../ui'
 
-export function BrowserControls({ accountId, hasProfile }) {
+// sharedWith — соседние ящики на том же профиле Vision. Ручки запуска и
+// остановки принимают account_id, но действуют на весь профиль: «закрыть»
+// гасит браузер и соседу, «запустить» закрывает все вкладки, кроме первой.
+export function BrowserControls({ accountId, hasProfile, sharedWith = [] }) {
   const [browserStarting, setBrowserStarting] = useState(false)
   const [browserStopping, setBrowserStopping] = useState(false)
   const [browserStatus, setBrowserStatus] = useState(null)
@@ -36,6 +41,25 @@ export function BrowserControls({ accountId, hasProfile }) {
 
   return (
     <>
+      {hasProfile && sharedWith.length > 0 && (
+        <div style={{
+          padding: '8px 11px', borderRadius: 8,
+          background: 'rgba(255,196,69,0.08)', border: '1px solid rgba(255,196,69,0.25)',
+          fontSize: 10, fontFamily: "'IBM Plex Mono', monospace", lineHeight: 1.5,
+        }}>
+          <div style={{ color: '#ffc445', marginBottom: 5 }}>
+            Профиль общий: запуск и закрытие затронут и эти ящики
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {sharedWith.map((a) => (
+              <span key={a.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <PlatformBadge platform={a.platform} />
+                <span style={{ color: 'var(--text)' }}>{accountLabel(a)}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <button
         onClick={handleStart}
         disabled={browserStarting || !hasProfile}

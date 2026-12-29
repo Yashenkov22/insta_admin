@@ -18,7 +18,7 @@ const iconBtn = {
   fontFamily: "'IBM Plex Mono', monospace",
 }
 
-export function SocialLinksModal({ accountId, onClose, onSaved }) {
+export function SocialLinksModal({ brandId, onClose, onSaved }) {
   const [links, setLinks] = useState([''])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -36,7 +36,7 @@ export function SocialLinksModal({ accountId, onClose, onSaved }) {
   const fetchLinks = useCallback(async () => {
     setLoading(true); setLoadError('')
     try {
-      const res = await apiFetch(`${API_BASE}/account/get_social_media_links?account_id=${parseInt(accountId)}`)
+      const res = await apiFetch(`${API_BASE}/brand/get_social_media_links?brand_id=${parseInt(brandId)}`)
       if (res.ok) applyList(await res.json())
       else {
         const err = await res.json().catch(() => ({}))
@@ -44,7 +44,7 @@ export function SocialLinksModal({ accountId, onClose, onSaved }) {
       }
     } catch (e) { setLoadError('Network error: ' + e.message) }
     finally { setLoading(false) }
-  }, [accountId])
+  }, [brandId])
 
   useEffect(() => { fetchLinks() }, [fetchLinks])
 
@@ -92,10 +92,10 @@ export function SocialLinksModal({ accountId, onClose, onSaved }) {
 
     setSaving(true); setSaveError(''); setSavedOk(false)
     try {
-      const res = await apiFetch(`${API_BASE}/account/set_social_media_links`, {
+      const res = await apiFetch(`${API_BASE}/brand/set_social_media_links`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ account_id: parseInt(accountId), social_media_links: payload }),
+        body: JSON.stringify({ brand_id: parseInt(brandId), social_media_links: payload }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))

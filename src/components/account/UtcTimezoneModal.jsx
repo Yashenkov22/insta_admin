@@ -24,11 +24,11 @@ export function utcLabel(utc) {
   return String(utc)
 }
 
-export function UtcTimezoneModal({ account, accountId, onClose, onSaved }) {
+export function UtcTimezoneModal({ brand, brandId, onClose, onSaved }) {
   const [list, setList] = useState([])
   const [listLoading, setListLoading] = useState(true)
   const [listError, setListError] = useState(false)
-  const [value, setValue] = useState(typeof account?.utc === 'string' ? account.utc : '')
+  const [value, setValue] = useState(typeof brand?.utc === 'string' ? brand.utc : '')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
 
@@ -51,10 +51,10 @@ export function UtcTimezoneModal({ account, accountId, onClose, onSaved }) {
     if (!value) return
     setSaving(true); setSaveError('')
     try {
-      const res = await apiFetch(`${API_BASE}/account/set_utc_timezone`, {
+      const res = await apiFetch(`${API_BASE}/brand/set_utc_timezone`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ account_id: parseInt(accountId), utc: value }),
+        body: JSON.stringify({ brand_id: parseInt(brandId), utc: value }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
@@ -70,8 +70,8 @@ export function UtcTimezoneModal({ account, accountId, onClose, onSaved }) {
     }
   }
 
-  const storedKey = typeof account?.utc === 'string' ? account.utc : null
-  const current = list.find(z => z.key === storedKey)?.label ?? utcLabel(account?.utc)
+  const storedKey = typeof brand?.utc === 'string' ? brand.utc : null
+  const current = list.find(z => z.key === storedKey)?.label ?? utcLabel(brand?.utc)
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -88,7 +88,7 @@ export function UtcTimezoneModal({ account, accountId, onClose, onSaved }) {
               background: 'var(--bg)', border: '1px solid var(--border)',
               borderRadius: 6, padding: '9px 12px',
               fontFamily: "'IBM Plex Mono', monospace", fontSize: 13,
-              color: account?.utc ? 'var(--text)' : 'var(--text-muted)',
+              color: brand?.utc ? 'var(--text)' : 'var(--text-muted)',
               overflowWrap: 'anywhere',
             }}>
               {current}

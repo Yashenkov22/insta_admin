@@ -14,7 +14,7 @@ function useBreadcrumbs() {
   for (const part of parts) {
     path += '/' + part
     const captured = path
-    const match = part.match(/^(account|thread|message|scenario|step)_(.+)$/)
+    const match = part.match(/^(account|brand|thread|message|scenario|step)_(.+)$/)
     if (match) {
       const [, type, id] = match
       crumbs.push({ label: `${type.charAt(0).toUpperCase() + type.slice(1)} #${id}`, onClick: () => navigate(captured) })

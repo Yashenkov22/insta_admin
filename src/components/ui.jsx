@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { IconSearch, IconBack, IconNext, IconCoffee, IconLink } from './Icons'
 import { coffeeStyle, COFFEE_STATUS_LIST, COFFEE_STATUS_STYLES } from '../utils/coffee'
 import { linkStyle } from '../utils/link'
+import { platformStyle } from '../utils/platform'
 
 // ─── MOD BADGE ────────────────────────────────────────────────────────────────
 export function ModBadge({ status }) {
@@ -230,5 +231,26 @@ export function CoffeeFilter({ value, onChange }) {
         )}
       </div>
     </div>
+  )
+}
+
+// ─── PLATFORM BADGE ─────────────────────────────────────────────────────────
+export function PlatformBadge({ platform, full }) {
+  const p = platformStyle(platform)
+  return (
+    <span
+      title={p?.label ?? platform ?? '—'}
+      style={{
+        display: 'inline-block', minWidth: full ? undefined : 26, textAlign: 'center',
+        fontSize: 9, padding: '1px 7px', borderRadius: 4,
+        background: p?.bg ?? 'var(--surface2)',
+        border: `1px solid ${p?.border ?? 'var(--border)'}`,
+        color: p?.color ?? 'var(--text-muted)',
+        fontWeight: 700, fontFamily: "'Syne', sans-serif",
+        letterSpacing: '0.5px', textTransform: 'uppercase', flexShrink: 0,
+      }}
+    >
+      {full ? (p?.label ?? platform ?? '—') : (p?.short ?? (platform ? String(platform).slice(0, 2) : '—'))}
+    </span>
   )
 }

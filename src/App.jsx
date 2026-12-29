@@ -4,13 +4,14 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { AppProvider, useApp } from './context/AppContext'
 import { AppShell } from './components/Layout/AppShell'
 import { LoginScreen } from './components/LoginScreen'
-import { ModalNewAccount } from './components/modals/ModalNewAccount'
+import { ModalNewBrand } from './components/modals/ModalNewBrand'
 import { IconSpinner } from './components/Icons'
 import { tokenStorage, verifySession } from './utils/auth'
 import { initWebSocket } from './hooks/useWebSocket'
 
 import { AccountsPage } from './pages/AccountsPage'
 import { AccountDetailPage } from './pages/AccountDetailPage'
+import { BrandDetailPage } from './pages/BrandDetailPage'
 import { AllThreadsPage } from './pages/AllThreadsPage'
 import { ThreadsPage } from './pages/ThreadsPage'
 import { MessagesPage } from './pages/MessagesPage'
@@ -21,7 +22,7 @@ import { ScenarioDetailPage } from './pages/ScenarioDetailPage'
 import { ScenarioStepPage } from './pages/ScenarioStepPage'
 
 function InnerApp({ authed, onLogin, onLogout }) {
-  const { showNewAccModal, closeNewAccountModal } = useApp()
+  const { showNewBrandModal, closeNewBrandModal } = useApp()
 
   useEffect(() => {
     const handler = () => onLogout()
@@ -44,6 +45,10 @@ function InnerApp({ authed, onLogin, onLogout }) {
 
           {/* accounts tree */}
           <Route path="/accounts" element={<AccountsPage />} />
+
+          {/* brands */}
+          <Route path="/brands/:brandSeg" element={<BrandDetailPage />} />
+
           <Route path="/accounts/:accountSeg" element={<AccountDetailPage />} />
           <Route path="/accounts/:accountSeg/threads" element={<ThreadsPage />} />
           <Route path="/accounts/:accountSeg/threads/:threadSeg" element={<MessagesPage />} />
@@ -69,12 +74,12 @@ function InnerApp({ authed, onLogin, onLogout }) {
         </Routes>
       </AppShell>
 
-      {showNewAccModal && (
-        <ModalNewAccount
-          onClose={closeNewAccountModal}
+      {showNewBrandModal && (
+        <ModalNewBrand
+          onClose={closeNewBrandModal}
           onCreated={() => {
-            closeNewAccountModal()
-            window.dispatchEvent(new CustomEvent('app:account-created'))
+            closeNewBrandModal()
+            window.dispatchEvent(new CustomEvent('app:brand-created'))
           }}
         />
       )}
@@ -106,7 +111,7 @@ export default function App() {
   }
 
   return (
-    <AppProvider>
+    <AppProvider authed={authed}>
       <InnerApp
         authed={authed}
         onLogin={() => setAuthed(true)}
