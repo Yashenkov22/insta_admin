@@ -127,8 +127,12 @@ export function AccountsPage() {
   const [error, setError] = useState('')
   const [togglingId, setTogglingId] = useState(null)
 
-  const fetchBrands = useCallback(async () => {
-    setLoading(true); setError('')
+  // silent — перечитать список, не гася экран: после тумблера на месте
+  // страницы не должен появляться спиннер загрузки, иначе каждое нажатие
+  // выглядит как перезагрузка всей страницы.
+  const fetchBrands = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true)
+    setError('')
     try {
       const res = await apiFetch(`${API_BASE}/brand/list`)
       if (res.ok) {
@@ -139,7 +143,7 @@ export function AccountsPage() {
         setError(apiErrorText(err.detail, res.status))
       }
     } catch (e) { setError('Network error: ' + e.message) }
-    finally { setLoading(false) }
+    finally { if (!silent) setLoading(false) }
   }, [])
 
   useEffect(() => { fetchBrands() }, [fetchBrands])
@@ -158,7 +162,20 @@ export function AccountsPage() {
     if (togglingId) return
     const next = brand.is_active === false
     setTogglingId(brand.id); setError('')
-    setBrands(prev => prev.map(b => b.id === brand.id ? { ...b, is_active: next } : b))
+    // Рубильник бренда гасит и его ящики, а значок состояния рисуется по
+    // effective_active. Формула та же, что на бэкенде (is_active ящика И
+    // is_active бренда), и собственные флаги ящиков ручка намеренно не
+    // трогает — значит пересчитать можно прямо здесь, без ожидания ответа.
+    const applyLocal = (brandActive) => setBrands(prev => prev.map(b =>
+      b.id !== brand.id ? b : {
+        ...b,
+        is_active: brandActive,
+        accounts: (b.accounts ?? []).map(a => ({
+          ...a, effective_active: Boolean(a.is_active && brandActive),
+        })),
+      }
+    ))
+    applyLocal(next)
     try {
       const res = await apiFetch(`${API_BASE}/brand/update_active_status`, {
         method: 'PATCH',
@@ -168,14 +185,16 @@ export function AccountsPage() {
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
         setError(apiErrorText(err.detail, res.status))
-        setBrands(prev => prev.map(b => b.id === brand.id ? { ...b, is_active: !next } : b))
+        applyLocal(!next)
         return
       }
-      // effective_active ящиков считает бэкенд — перечитываем, а не угадываем.
-      fetchBrands()
+      // Сверяемся с сервером в фоне: экран уже показывает новое состояние,
+      // так что ответ только подтверждает его — и заодно подтягивает то, что
+      // могло измениться у брендов за это время.
+      fetchBrands({ silent: true })
     } catch (e) {
       setError('Network error: ' + e.message)
-      setBrands(prev => prev.map(b => b.id === brand.id ? { ...b, is_active: !next } : b))
+      applyLocal(!next)
     } finally { setTogglingId(null) }
   }
 

@@ -12,6 +12,7 @@ import { ConfirmModal } from '../components/modals/ConfirmModal'
 import { ErrorModal } from '../components/modals/ErrorModal'
 import { IconMessage, IconBack, IconSpinner } from '../components/Icons'
 import { API_BASE, parseTs } from '../utils'
+import { fmtTimeShort, isSilenceOver } from '../utils/link'
 import { apiFetch } from '../utils/auth'
 import { useBackPath } from '../hooks/useBackPath'
 import { usePathParams } from '../hooks/usePathParams'
@@ -313,6 +314,25 @@ export function MessagesPage() {
       </div>
 
       <ChatInfoBar threadInfo={threadInfo} threadId={threadId} onOpenModal={handleOpenModal} />
+
+      {/* Выдержка link-сценария: порог взят, и до silence_until бот в чате не
+          отвечает вообще. Без этой полосы молчащий бот над непрочитанными
+          сообщениями собеседника читается как сломанный воркер. */}
+      {threadInfo?.link_state?.status === 'waiting' && (
+        <div style={{
+          padding: '8px 20px',
+          background: 'rgba(255,159,69,0.1)',
+          borderBottom: '1px solid rgba(255,159,69,0.3)',
+          color: '#ff9f45',
+          fontSize: 11, fontWeight: 600,
+          fontFamily: "'IBM Plex Mono', monospace",
+          textAlign: 'center', flexShrink: 0,
+        }}>
+          {isSilenceOver(threadInfo.link_state.silence_until)
+            ? '⏳ Сценарий «Ссылки»: выдержка кончилась, сообщение уйдёт в ближайшие минуты'
+            : `⏳ Сценарий «Ссылки»: выдержка до ${fmtTimeShort(threadInfo.link_state.silence_until)} — бот в чате намеренно молчит`}
+        </div>
+      )}
 
       {parseNotification && (
         <div style={{

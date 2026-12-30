@@ -64,3 +64,19 @@ export const platformCardStyle = (platform, bg, fallbackBorder) => {
     backgroundClip: 'padding-box, padding-box, border-box',
   }
 }
+
+// ─── Фильтр списков чатов по площадке ───────────────────────────────────────
+// Фильтруем на клиенте, как и остальные фильтры досок (coffee, аккаунт,
+// гость): обе ручки списков уже отдают platform_type в каждой строке, так что
+// отдельного запроса на сервер не нужно.
+export const PLATFORM_FILTER_OPTIONS = [
+  { value: 'all', label: 'Все' },
+  ...PLATFORMS.map(p => ({ value: p.value, label: p.short, title: p.label,
+                           color: p.color, bg: p.bg, border: p.border })),
+]
+
+// platform_type на бэкенде NOT NULL с дефолтом instagram, но чат из старой
+// выгрузки или новая площадка могут прийти с чем угодно: такой чат виден
+// только в режиме «Все», а не подшивается молча к инстаграму.
+export const matchesPlatformFilter = (thread, filter) =>
+  !filter || filter === 'all' || thread?.platform_type === filter

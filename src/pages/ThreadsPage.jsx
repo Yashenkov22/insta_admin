@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { SearchBox, EmptyState, CoffeeBadge, LinkBadge, CoffeeFilter } from '../components/ui'
+import { SearchBox, EmptyState, CoffeeBadge, LinkBadge, CoffeeFilter, PlatformFilter } from '../components/ui'
 import { IconThread, IconBack, IconArrowRight, IconSpinner } from '../components/Icons'
 import { fmt, fmtDate, API_BASE, normalizeThread } from '../utils'
 import { apiFetch } from '../utils/auth'
@@ -8,7 +8,7 @@ import { useBackPath } from '../hooks/useBackPath'
 import { usePathParams } from '../hooks/usePathParams'
 import { useWsEvent } from '../hooks/useWebSocket'
 import { matchesCoffeeFilter } from '../utils/coffee'
-import { platformCardStyle, platformGradient } from '../utils/platform'
+import { platformCardStyle, platformGradient, matchesPlatformFilter } from '../utils/platform'
 
 const COLUMNS = [
   { key: 'green',  label: 'Green',  color: '#6affd4', bg: 'rgba(106,255,212,0.06)', border: 'rgba(106,255,212,0.2)', dot: 'var(--accent3)' },
@@ -200,6 +200,9 @@ export function ThreadsPage() {
 
   const [search, setSearch] = useState('')
   const [filterCoffee, setFilterCoffee] = useState('all')
+  // Ящик живёт на одной площадке, но его чаты — нет: тред помнит свою
+  // площадку сам, и после переезда ящика в списке встречаются обе.
+  const [filterPlatform, setFilterPlatform] = useState('all')
   const [threads, setThreads] = useState([])
   const [loading, setLoading] = useState(true)
   const [dragOverCol, setDragOverCol] = useState(null)
@@ -222,7 +225,14 @@ export function ThreadsPage() {
   // Listen for new threads via WebSocket
   useWsEvent('Thread for list updated', (data) => {
     if (!data.payload || !data.payload.id) return
-    const t = normalizeThread(data.payload)
+    // В payload'е этого события ящика нет — он лежит в конверте, рядом с
+    // типом (по нему же режутся права на доставке). Без этой подстановки
+    // проверка ниже сравнивала undefined с accountId и отбрасывала вообще
+    // все новые чаты, а у добавленных не было account_id для «block».
+    const t = normalizeThread({
+      ...data.payload,
+      account_id: data.payload.account_id ?? data.account_id,
+    })
     // Only add if account matches
     if (String(t.account_id) !== String(accountId) && accountId) return
     setThreads(prev => {
@@ -331,6 +341,7 @@ export function ThreadsPage() {
 
   const filtered = threads.filter((t) => {
     if (!matchesCoffeeFilter(t, filterCoffee)) return false
+    if (!matchesPlatformFilter(t, filterPlatform)) return false
     if (!search) return true
     const q = search.toLowerCase()
     return [t.user_name, t.account_name, String(t.id)].some((v) => String(v ?? '').toLowerCase().includes(q))
@@ -358,6 +369,7 @@ export function ThreadsPage() {
       <div className="toolbar">
         <SearchBox placeholder="Search threads…" value={search} onChange={setSearch} />
         <CoffeeFilter value={filterCoffee} onChange={setFilterCoffee} />
+        <PlatformFilter value={filterPlatform} onChange={setFilterPlatform} />
         <div className="toolbar-spacer" />
         <div className="count-badge"><strong>{filtered.length}</strong> threads</div>
       </div>

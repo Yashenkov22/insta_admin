@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { IconSearch, IconBack, IconNext, IconCoffee, IconLink } from './Icons'
 import { coffeeStyle, COFFEE_STATUS_LIST, COFFEE_STATUS_STYLES } from '../utils/coffee'
-import { linkStyle } from '../utils/link'
-import { platformStyle } from '../utils/platform'
+import { linkStyle, silenceLabel, fmtTimeShort } from '../utils/link'
+import { platformStyle, PLATFORM_FILTER_OPTIONS } from '../utils/platform'
 
 // ─── MOD BADGE ────────────────────────────────────────────────────────────────
 export function ModBadge({ status }) {
@@ -122,9 +122,14 @@ export function CoffeeBadge({ thread }) {
 export function LinkBadge({ thread }) {
   const style = linkStyle(thread)
   if (!style) return null
+  // В фазе выдержки важен не статус, а до когда бот молчит: оператор,
+  // открывший такой чат, иначе решит, что воркер завис.
+  const silence = silenceLabel(thread.link_state)
   return (
     <span
-      title={`link: ${thread.link_state.status}`}
+      title={silence
+        ? `link: выдержка — бот в чате молчит до ${fmtTimeShort(thread.link_state.silence_until)}`
+        : `link: ${thread.link_state.status}`}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 4,
         padding: '1px 7px', borderRadius: 4,
@@ -137,7 +142,7 @@ export function LinkBadge({ thread }) {
         fontSize: 8, fontWeight: 700, letterSpacing: '0.5px',
         textTransform: 'uppercase', fontFamily: "'Syne', sans-serif",
       }}>
-        {thread.link_state.status}
+        {silence ?? thread.link_state.status}
       </span>
     </span>
   )
@@ -252,5 +257,51 @@ export function PlatformBadge({ platform, full }) {
     >
       {full ? (p?.label ?? platform ?? '—') : (p?.short ?? (platform ? String(platform).slice(0, 2) : '—'))}
     </span>
+  )
+}
+
+// ─── PLATFORM FILTER ────────────────────────────────────────────────────────
+// Площадок всего две, поэтому не выпадающий список, как у Coffee, а
+// переключатель: выбор в один клик и видно сразу, что включено.
+export function PlatformFilter({ value, onChange }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <span style={{
+        fontSize: 9, letterSpacing: '1px', textTransform: 'uppercase',
+        color: 'var(--text-dim)', fontFamily: "'Syne', sans-serif", fontWeight: 700,
+      }}>Площадка:</span>
+
+      <div style={{
+        display: 'inline-flex', borderRadius: 5, overflow: 'hidden',
+        border: '1px solid var(--border)', background: 'var(--surface2)',
+      }}>
+        {PLATFORM_FILTER_OPTIONS.map((opt, i) => {
+          const active = opt.value === (value || 'all')
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              title={opt.title ?? 'Все площадки'}
+              onClick={() => onChange(opt.value)}
+              style={{
+                padding: '4px 11px',
+                background: active ? (opt.bg ?? 'var(--surface)') : 'transparent',
+                border: 'none',
+                borderLeft: i === 0 ? 'none' : '1px solid var(--border)',
+                color: active ? (opt.color ?? 'var(--text)') : 'var(--text-dim)',
+                fontSize: 11, fontWeight: active ? 700 : 500,
+                fontFamily: "'IBM Plex Mono', monospace",
+                cursor: 'pointer', outline: 'none',
+                transition: 'background 0.12s, color 0.12s',
+              }}
+              onMouseEnter={(e) => { if (!active) e.currentTarget.style.color = 'var(--text)' }}
+              onMouseLeave={(e) => { if (!active) e.currentTarget.style.color = 'var(--text-dim)' }}
+            >
+              {opt.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }

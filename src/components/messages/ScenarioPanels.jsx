@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import { fmt, fmtDate } from '../../utils'
 import { scenarioStatusStyle } from '../../utils/scenarios'
 import { COFFEE_STEP_LOG_STYLES, stepNumber } from '../../utils/coffee'
-import { TRIGGER_LABELS } from '../../utils/link'
+import { fmtTimeShort, isSilenceOver } from '../../utils/link'
 import { IconCheck } from '../Icons'
 
 export const labelStyle = {
@@ -169,10 +169,24 @@ export function LinkPanel({ state, editable, onOpenMessage, onSaveThreshold, sav
   const [showEdit, setShowEdit] = useState(false)
   const [value, setValue] = useState(String(state?.messages_until_action ?? ''))
 
-  // Threshold reached but the scenario is holding back: the interlocutor is
-  // waiting for a normal reply. Keyed on postponed_count alone — events from
-  // the worker carry no messages_left, so pairing the two would never match.
-  const postponed = Number(state?.postponed_count) || 0
+  // Фаза выдержки: порог взят, сценарий ждёт не сообщений, а времени.
+  const waiting = state?.status === 'waiting'
+
+  // Пересчёт раз в минуту — только чтобы «уйдёт около 15:48» сменилось на
+  // «вот-вот отправится». Посекундный отсчёт рисовать нельзя: у будильника
+  // допуск в 10 минут.
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (!waiting) return
+    const id = setInterval(() => setTick(t => t + 1), 60000)
+    return () => clearInterval(id)
+  }, [waiting])
+
+  const silenceOver = waiting && isSilenceOver(state?.silence_until)
+  const overshoot = waiting
+    && state?.current_message_count != null
+    && state?.target_message_count != null
+    && state.current_message_count > state.target_message_count
 
   useEffect(() => {
     setValue(String(state?.messages_until_action ?? ''))
@@ -187,9 +201,15 @@ export function LinkPanel({ state, editable, onOpenMessage, onSaveThreshold, sav
       }}>
         <Metric label="Сейчас в чате" value={state.current_message_count ?? '—'} />
         <Metric label="Сработает на" value={state.target_message_count ?? '—'} color="var(--accent)" />
-        {postponed > 0 ? (
-          <Metric label="Отправка" value="ждём" color="#ffc445" />
+        {waiting ? (
+          <Metric
+            label="Отправка"
+            value={silenceOver ? 'вот-вот' : `~${fmtTimeShort(state.silence_until)}`}
+            color="#ff9f45"
+          />
         ) : (
+          // messages_left у waiting, completed и cancelled приходит null —
+          // «осталось 0» там рисовать нельзя, сценарий уже не считает сообщения.
           <Metric
             label="Осталось"
             value={state.messages_left ?? '—'}
@@ -198,16 +218,31 @@ export function LinkPanel({ state, editable, onOpenMessage, onSaveThreshold, sav
         )}
       </div>
 
-      {postponed > 0 && (
+      {waiting && (
         <div style={{
           padding: '10px 12px', borderRadius: 8,
-          background: 'rgba(255,196,69,0.06)', border: '1px solid rgba(255,196,69,0.25)',
-          fontSize: 11, color: '#ffc445',
+          background: 'rgba(255,159,69,0.07)', border: '1px solid rgba(255,159,69,0.3)',
+          fontSize: 11, color: '#ff9f45',
           fontFamily: "'IBM Plex Mono', monospace", lineHeight: 1.6,
         }}>
-          Порог достигнут — сценарий ждёт подходящего момента: собеседник сейчас
-          ждёт обычного ответа. Отложено: {postponed}
-          {state.last_postponed_at ? `, последний раз ${fmtDate(state.last_postponed_at)}` : ''}.
+          {silenceOver ? (
+            <>Выдержка кончилась — сообщение со ссылками уйдёт в ближайшие минуты.</>
+          ) : (
+            <>
+              Порог взят, сценарий выдерживает паузу: сообщение уйдёт около{' '}
+              <strong>{fmtTimeShort(state.silence_until)}</strong> (допуск до 10 минут).
+            </>
+          )}
+          <div style={{ color: 'var(--text-muted)', marginTop: 6 }}>
+            До этого момента бот в чате не отвечает вообще — ни на текст, ни на фото.
+            Это смысл фазы, а не сбой. Снять выдержку из интерфейса нельзя.
+          </div>
+          {overshoot && (
+            <div style={{ color: 'var(--text-muted)', marginTop: 6 }}>
+              Собеседник продолжает писать, поэтому счётчик сообщений обогнал цель —
+              так и должно быть.
+            </div>
+          )}
         </div>
       )}
 
@@ -216,11 +251,13 @@ export function LinkPanel({ state, editable, onOpenMessage, onSaveThreshold, sav
         <Metric label="Через сообщений" value={state.messages_until_action ?? '—'} />
       </div>
 
-      {state.trigger && (
+      {/* Остаётся и после отправки: видно, сколько сценарий выдерживал. */}
+      {state.silence_started_at && (
         <div>
-          <div style={labelStyle}>Триггер</div>
-          <div style={{ fontSize: 12, color: 'var(--text)', fontFamily: "'IBM Plex Mono', monospace" }}>
-            {TRIGGER_LABELS[state.trigger] ?? state.trigger}
+          <div style={labelStyle}>Выдержка</div>
+          <div style={{ fontSize: 12, color: 'var(--text)', fontFamily: "'IBM Plex Mono', monospace", lineHeight: 1.6 }}>
+            с {fmtDate(state.silence_started_at)}
+            {state.silence_until ? ` до ${fmtDate(state.silence_until)}` : ''}
           </div>
         </div>
       )}
@@ -249,8 +286,8 @@ export function LinkPanel({ state, editable, onOpenMessage, onSaveThreshold, sav
         </div>
       )}
 
-      {/* Threshold editing — never calls /scenario/defaults, that would
-          silently re-randomise the suggestion. */}
+      {/* Правка порога идёт через /scenario/edit и не трогает
+          /scenario/defaults: там теперь константа, но и дёргать её незачем. */}
       {editable && (
         showEdit ? (
           <div style={{

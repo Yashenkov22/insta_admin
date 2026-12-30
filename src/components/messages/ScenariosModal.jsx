@@ -71,8 +71,9 @@ export function ScenariosModal({ threadInfo, threadId, onClose, onChanged }) {
   const [kindsError, setKindsError] = useState('')
   const [activeKind, setActiveKind] = useState(null)
 
-  // defaults are per kind and cached: the suggested threshold is randomised on
-  // every call, so switching tabs must not re-roll it.
+  // defaults are per kind and cached. The link threshold is a constant now, so
+  // the cache no longer guards against a re-rolled suggestion — it just keeps
+  // tab switching from refetching.
   const [defaultsByKind, setDefaultsByKind] = useState({})
   const [defaultsLoading, setDefaultsLoading] = useState(false)
   const [untilAction, setUntilAction] = useState({})
@@ -290,7 +291,7 @@ export function ScenariosModal({ threadInfo, threadId, onClose, onChanged }) {
                 </strong>
               </div>
               <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-dim)', fontFamily: "'IBM Plex Mono', monospace" }}>
-                Предложение бэкенда — случайное число из настроенных границ, его можно изменить.
+                Предложение бэкенда — не потолок: можно поставить своё, от 1 до 1000.
               </div>
             </div>
           )}
@@ -415,7 +416,11 @@ export function ScenariosModal({ threadInfo, threadId, onClose, onChanged }) {
                 />
               )}
 
-              {state && !terminal && (
+              {/* Паузу в фазе выдержки прячем: на бэкенде она затирает фазу —
+                  статус станет 'in pause', а снятие вернёт 'active', и порог
+                  начнёт копиться заново. Кнопки, которая ломает состояние,
+                  оператору лучше не видеть. */}
+              {state && !terminal && state.status !== 'waiting' && (
                 state.status === 'in pause' ? (
                   <ActionButton
                     label="Возобновить"

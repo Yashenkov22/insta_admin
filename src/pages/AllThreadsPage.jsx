@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { EmptyState, CoffeeBadge, LinkBadge, CoffeeFilter } from '../components/ui'
+import { EmptyState, CoffeeBadge, LinkBadge, CoffeeFilter, PlatformFilter } from '../components/ui'
 import { IconThread, IconArrowRight, IconSpinner } from '../components/Icons'
 import { fmt, fmtDate, API_BASE, normalizeThread, apiErrorText } from '../utils'
 import { apiFetch } from '../utils/auth'
 import { useWsEvent } from '../hooks/useWebSocket'
 import { matchesCoffeeFilter } from '../utils/coffee'
-import { platformCardStyle, platformGradient } from '../utils/platform'
+import { platformCardStyle, platformGradient, matchesPlatformFilter } from '../utils/platform'
 
 const COLUMNS = [
   { key: 'green',  label: 'Green',  color: '#6affd4', bg: 'rgba(106,255,212,0.06)', border: 'rgba(106,255,212,0.2)', dot: 'var(--accent3)' },
@@ -143,6 +143,7 @@ export function AllThreadsPage() {
   const [dragOverCol, setDragOverCol] = useState(null)
 
   const [filterCoffee, setFilterCoffee] = useState(() => sessionStorage.getItem('threads_filterCoffee') || 'all')
+  const [filterPlatform, setFilterPlatform] = useState(() => sessionStorage.getItem('threads_filterPlatform') || 'all')
   const [filterAccount, setFilterAccount] = useState(() => sessionStorage.getItem('threads_filterAccount') || '')
   const [filterGuest, setFilterGuest] = useState(() => sessionStorage.getItem('threads_filterGuest') || '')
 
@@ -172,13 +173,19 @@ export function AllThreadsPage() {
   useEffect(() => { fetchThreads() }, [fetchThreads])
 
   useEffect(() => { sessionStorage.setItem('threads_filterCoffee', filterCoffee) }, [filterCoffee])
+  useEffect(() => { sessionStorage.setItem('threads_filterPlatform', filterPlatform) }, [filterPlatform])
   useEffect(() => { sessionStorage.setItem('threads_filterAccount', filterAccount) }, [filterAccount])
   useEffect(() => { sessionStorage.setItem('threads_filterGuest', filterGuest) }, [filterGuest])
 
   // Listen for new threads via WebSocket
   useWsEvent('Thread for list updated', (data) => {
     if (!data.payload || !data.payload.id) return
-    const t = normalizeThread(data.payload)
+    // Ящик события лежит в конверте, а не в payload'е; без него у карточки
+    // не будет account_id, по которому строится запрос «block».
+    const t = normalizeThread({
+      ...data.payload,
+      account_id: data.payload.account_id ?? data.account_id,
+    })
     setThreads(prev => {
       const existing = prev.find(th => th.id === t.id)
       if (existing) return prev.map(th => th.id === t.id ? { ...th, ...t } : th)
@@ -240,6 +247,7 @@ export function AllThreadsPage() {
 
   const filtered = threads.filter((t) => {
     if (!matchesCoffeeFilter(t, filterCoffee)) return false
+    if (!matchesPlatformFilter(t, filterPlatform)) return false
     if (filterAccount && t.account_name !== filterAccount) return false
     if (filterGuest && t.user_name !== filterGuest) return false
     return true
@@ -287,7 +295,7 @@ export function AllThreadsPage() {
     return (<div className="page"><div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 16, color: 'var(--text-muted)', fontSize: 12 }}><IconSpinner size={28} />Loading threads…</div></div>)
   }
 
-  const hasFilters = filterCoffee !== 'all' || filterAccount || filterGuest
+  const hasFilters = filterCoffee !== 'all' || filterPlatform !== 'all' || filterAccount || filterGuest
 
   return (
     <div className="page">
@@ -333,6 +341,11 @@ export function AllThreadsPage() {
 
         <div style={{ width: 1, height: 20, background: 'var(--border)' }} />
 
+        {/* Площадка чата: то же, что цвет окантовки карточки, только выбором */}
+        <PlatformFilter value={filterPlatform} onChange={setFilterPlatform} />
+
+        <div style={{ width: 1, height: 20, background: 'var(--border)' }} />
+
         {/* Account filter */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <span style={{ fontSize: 9, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-dim)', fontFamily: "'Syne', sans-serif", fontWeight: 700 }}>Account:</span>
@@ -368,7 +381,7 @@ export function AllThreadsPage() {
         </div>
 
         {hasFilters && (
-          <button onClick={() => { setFilterCoffee('all'); setFilterAccount(''); setFilterGuest('') }}
+          <button onClick={() => { setFilterCoffee('all'); setFilterPlatform('all'); setFilterAccount(''); setFilterGuest('') }}
             style={{ padding: '3px 10px', background: 'rgba(255,106,142,0.08)', border: '1px solid rgba(255,106,142,0.25)', borderRadius: 5, color: 'var(--accent2)', fontSize: 10, fontWeight: 600, fontFamily: "'IBM Plex Mono', monospace", cursor: 'pointer' }}>
             Сбросить
           </button>
